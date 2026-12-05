@@ -125,7 +125,36 @@ public final class AttachmentMath {
     }
 
     /**
+     * Output-shaft RPM for a hub ticks-per-second reading. NaN when the count
+     * per revolution is unknown or the speed is not a real number, so a caller
+     * does not graph a fake 0 RPM.
+     */
+    public static double revolutionsPerMinute(double ticksPerRevolution, double ticksPerSecond) {
+        if (!Double.isFinite(ticksPerRevolution)
+                || !Double.isFinite(ticksPerSecond)
+                || ticksPerRevolution <= 0.0) {
+            return Double.NaN;
+        }
+        return ticksPerSecond * 60.0 / ticksPerRevolution;
+    }
+
+    /**
+     * Launcher-wheel RPM from motor output-shaft RPM.
+     * {@code motorRevsPerWheelRev} is output-shaft turns per wheel turn.
+     * NaN when either number is not usable, so a missing ratio is not 0 RPM.
+     */
+    public static double wheelRpm(double motorRpm, double motorRevsPerWheelRev) {
+        if (!Double.isFinite(motorRpm)
+                || !Double.isFinite(motorRevsPerWheelRev)
+                || motorRevsPerWheelRev <= 0.0) {
+            return Double.NaN;
+        }
+        return motorRpm / motorRevsPerWheelRev;
+    }
+
+    /**
      * REV Hub velocity feedforward. 32767 is full scale inside the hub.
+     * The SDK sends this number as F. It does not multiply F by battery voltage.
      * Returns 0 when free speed is unknown so the caller does not invent a gain.
      */
     public static double velocityFeedforward(double ticksPerRevolution, double freeRpm) {
