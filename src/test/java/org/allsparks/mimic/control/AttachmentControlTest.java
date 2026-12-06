@@ -177,6 +177,47 @@ class AttachmentControlTest {
     }
 
     @Test
+    void rpmMathRefusesAMissingWheelAndDividesByTheGear() {
+        // 28 ticks in one second is one revolution, which is 60 RPM.
+        assertEquals(60.0, AttachmentMath.revolutionsPerMinute(28.0, 28.0), 1e-9);
+        // A zero count per revolution would divide into an infinite RPM.
+        assertTrue(Double.isNaN(AttachmentMath.revolutionsPerMinute(0.0, 28.0)));
+        // Two motor turns per wheel turn: the wheel is half the motor RPM.
+        assertEquals(1301.0, AttachmentMath.wheelRpm(2602.0, 2.0), 1e-9);
+        // A missing ratio is not a stopped wheel.
+        assertTrue(Double.isNaN(AttachmentMath.wheelRpm(2602.0, 0.0)));
+    }
+
+    @Test
+    void triggerIndexIsTheShotAndABumperStepIsNot() {
+        AtomicReference<Double> ticks = new AtomicReference<>(0.0);
+        RecordingSink sink = new RecordingSink();
+        AttachmentContext context = AttachmentContext.blocked();
+        DiscreteIndexLaw law = new DiscreteIndexLaw(537.7, 0.8, 0.2);
+        MimicSession session = MimicSession.create(observer(new FakeActuator(), ticks::get, () -> 0.0))
+                .controlWith(new AttachmentControl(
+                        law, ActuatorSafetyGate.effortAndPosition(1.0), sink, context));
+
+        context.permit(true);
+        session.requestAttachment(AttachmentGoal.trigger(0.0));
+        session.observe();
+        assertFalse(law.acceptedIndex());
+
+        session.requestAttachment(AttachmentGoal.trigger(1.0));
+        session.observe();
+        assertTrue(law.acceptedIndex());
+        assertEquals(179, sink.last.positionTicks());
+
+        session.observe();
+        assertFalse(law.acceptedIndex());
+
+        session.requestAttachment(AttachmentGoal.step(1));
+        session.observe();
+        assertFalse(law.acceptedIndex());
+        assertEquals(358, sink.last.positionTicks());
+    }
+
+    @Test
     void stopParksTheSink() {
         RecordingSink sink = new RecordingSink();
         MimicSession session = boundEffort(sink, () -> 0.0, () -> 0.0);

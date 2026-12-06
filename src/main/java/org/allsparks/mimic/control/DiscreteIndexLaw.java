@@ -22,6 +22,7 @@ public final class DiscreteIndexLaw implements AttachmentLaw {
     private boolean armed = true;
     private boolean stepConsumed;
     private boolean commanded;
+    private boolean acceptedIndex;
     private int indexes;
     private int target;
     private double movePower;
@@ -50,8 +51,18 @@ public final class DiscreteIndexLaw implements AttachmentLaw {
                 .onFail(InterlockOutcome.REJECT);
     }
 
+    /**
+     * True only for the {@link #command} call that accepted a trigger index.
+     * A bumper step moves the gate and leaves this false. The next command
+     * clears it, so a caller must read it after that observe and before the next.
+     */
+    public boolean acceptedIndex() {
+        return acceptedIndex;
+    }
+
     @Override
     public ActuatorCommand command(MechanismSnapshot snapshot, AttachmentGoal goal, AttachmentContext context) {
+        acceptedIndex = false;
         if (goal != null && goal.kind() == AttachmentGoal.Kind.STEP) {
             if (!stepConsumed) {
                 acceptStep(goal.value() < 0.0 ? -1 : 1, stepPower);
@@ -65,6 +76,7 @@ public final class DiscreteIndexLaw implements AttachmentLaw {
                 armed = pull.armed;
                 if (pull.index) {
                     acceptStep(1, indexPower);
+                    acceptedIndex = true;
                 }
             }
         }
@@ -82,6 +94,7 @@ public final class DiscreteIndexLaw implements AttachmentLaw {
     public void onStop() {
         armed = true;
         stepConsumed = false;
+        acceptedIndex = false;
     }
 
     private boolean requirementMet(AttachmentContext context) {
